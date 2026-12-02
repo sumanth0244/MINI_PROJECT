@@ -1,0 +1,20 @@
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+load_dotenv(Path(__file__).with_name('.env'))
+
+class Config:
+    SECRET_KEY = os.getenv('FLASK_SECRET_KEY', 'dev-only-change-this-secret-before-deployment')
+    DB = dict(host=os.getenv('DB_HOST','localhost'), port=int(os.getenv('DB_PORT','3306')),
+              user=os.getenv('DB_USER','root'), password=os.getenv('DB_PASSWORD',''),
+              database=os.getenv('DB_NAME','mindcare_db'), charset='utf8mb4')
+    CARETAKER_USERNAME = os.getenv('CARETAKER_USERNAME','caretaker')
+    CARETAKER_PASSWORD = os.getenv('CARETAKER_PASSWORD','ChangeMe123!')
+    # SMTP is required only for caretaker email-OTP login.
+    SMTP_HOST = os.getenv('SMTP_HOST', '').strip()
+    SMTP_PORT = int(os.getenv('SMTP_PORT', '587'))
+    SMTP_USER = os.getenv('SMTP_USER', '').strip()
+    SMTP_PASSWORD = os.getenv('SMTP_PASSWORD', '')
+    SMTP_FROM = os.getenv('SMTP_FROM', '').strip()
+    OTP_MINUTES = max(2, min(15, int(os.getenv('OTP_MINUTES', '5'))))
+    MAX_CONTENT_LENGTH = 20 * 1024 * 1024

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Create Caretaker Account · CareVoice MindCare</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="auth-page">
+  <header>
+    <a href="/">🧠 CareVoice MindCare</a>
+    <span>Caretaker Registration</span>
+  </header>
+
+  <main class="auth-main">
+    <section class="auth-card">
+      <span class="auth-badge">NEW CARETAKER ACCOUNT</span>
+      <h1>Create your account</h1>
+      <p class="auth-sub">Register as a caretaker to manage patients and review cognitive progress. Email OTP verification is required to activate your account.</p>
+
+      <div id="msg" class="status-box" role="status" aria-live="polite"></div>
+
+      <form id="registerForm" class="auth-form" novalidate>
+        <div class="field">
+          <label for="regName">Full Name</label>
+          <input id="regName" name="full_name" placeholder="e.g. Dr. Ananya Rao" autocomplete="name" required>
+        </div>
+
+        <div class="field">
+          <label for="regCode">Unique Caretaker ID</label>
+          <input id="regCode" name="caretaker_code" placeholder="e.g. CARE-002 (letters, numbers, - or _)" maxlength="30" autocomplete="username" required>
+        </div>
+
+        <div class="field">
+          <label for="regEmail">Email Address</label>
+          <input id="regEmail" name="email" type="email" placeholder="name@example.com" autocomplete="email" required>
+        </div>
+
+        <div class="field">
+          <label for="regPassword">Password</label>
+          <div class="pw-wrap">
+            <input id="regPassword" name="password" type="password" placeholder="At least 6 characters" minlength="6" autocomplete="new-password" required>
+            <button type="button" class="pw-toggle" data-target="regPassword" aria-label="Show password">Show</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="regConfirm">Confirm Password</label>
+          <div class="pw-wrap">
+            <input id="regConfirm" name="confirm_password" type="password" placeholder="Re-enter your password" minlength="6" autocomplete="new-password" required>
+            <button type="button" class="pw-toggle" data-target="regConfirm" aria-label="Show confirm password">Show</button>
+          </div>
+        </div>
+
+        <button type="submit" id="registerBtn" class="btn-primary">
+          <span class="spinner" aria-hidden="true"></span>
+          <span class="btn-label">Create Account &amp; Send OTP</span>
+        </button>
+      </form>
+
+      <p class="auth-links">
+        Already have a caretaker account? <a href="/caretaker/login">Back to Sign In</a>
+      </p>
+    </section>
+
+    <p class="note">Your account remains inactive until you verify the 6-digit OTP sent to your email.</p>
+  </main>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const msgBox = $('msg');
+    const registerBtn = $('registerBtn');
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    function showMsg(text, type) {
+      msgBox.textContent = text;
+      msgBox.className = 'status-box show ' + (type || 'error');
+    }
+
+    function setLoading(loading) {
+      registerBtn.disabled = loading;
+      registerBtn.classList.toggle('loading', loading);
+      registerBtn.querySelector('.btn-label').textContent = loading ? 'Creating account & sending OTP...' : 'Create Account & Send OTP';
+    }
+
+    document.querySelectorAll('.pw-toggle').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const input = $(btn.dataset.target);
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.textContent = show ? 'Hide' : 'Show';
+      });
+    });
+
+    $('registerForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const full_name = $('regName').value.trim();
+      const caretaker_code = $('regCode').value.trim().toUpperCase();
+      const email = $('regEmail').value.trim().toLowerCase();
+      const password = $('regPassword').value;
+      const confirm_password = $('regConfirm').value;
+
+      if (full_name.length < 2) {
+        showMsg('Please enter your full name (at least 2 characters).', 'error');
+        return;
+      }
+      if (!caretaker_code || caretaker_code.length > 30 || !/^[A-Z0-9_-]+$/.test(caretaker_code)) {
+        showMsg('Caretaker ID must be 1–30 characters using letters, numbers, hyphens, or underscores.', 'error');
+        return;
+      }
+      if (!emailRe.test(email)) {
+        showMsg('Please enter a valid email address.', 'error');
+        return;
+      }
+      if (password.length < 6) {
+        showMsg('Password must be at least 6 characters long.', 'error');
+        return;
+      }
+      if (password !== confirm_password) {
+        showMsg('Password and Confirm Password do not match.', 'error');
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const r = await fetch('/api/caretaker/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ full_name, caretaker_code, email, password, confirm_password })
+        });
+        const d = await r.json();
+        if (!r.ok) {
+          showMsg(d.error || 'Registration failed.', 'error');
+          setLoading(false);
+          return;
+        }
+        showMsg(d.message || 'Account created! Redirecting to OTP verification...', 'success');
+        location.href = d.redirect || '/caretaker/verify-otp';
+      } catch (err) {
+        showMsg('Network error. Please try again.', 'error');
+        setLoading(false);
+      }
+    });
+  </script>
+</body>
+</html>
