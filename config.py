@@ -5,9 +5,14 @@ load_dotenv(Path(__file__).with_name('.env'))
 
 class Config:
     SECRET_KEY = os.getenv('FLASK_SECRET_KEY', 'dev-only-change-this-secret-before-deployment')
-    DB = dict(host=os.getenv('DB_HOST','localhost'), port=int(os.getenv('DB_PORT','3306')),
-              user=os.getenv('DB_USER','root'), password=os.getenv('DB_PASSWORD',''),
-              database=os.getenv('DB_NAME','mindcare_db'), charset='utf8mb4')
+    DB = dict(
+        host=os.getenv('DB_HOST') or os.getenv('MYSQLHOST', 'localhost'),
+        port=int(os.getenv('DB_PORT') or os.getenv('MYSQLPORT', '3306')),
+        user=os.getenv('DB_USER') or os.getenv('MYSQLUSER', 'root'),
+        password=os.getenv('DB_PASSWORD') or os.getenv('MYSQLPASSWORD', ''),
+        database=os.getenv('DB_NAME') or os.getenv('MYSQLDATABASE', 'mindcare_db'),
+        charset='utf8mb4',
+    )
     CARETAKER_USERNAME = os.getenv('CARETAKER_USERNAME','caretaker')
     CARETAKER_PASSWORD = os.getenv('CARETAKER_PASSWORD','ChangeMe123!')
     # SMTP is required only for caretaker email-OTP login.

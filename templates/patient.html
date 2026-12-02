@@ -3,43 +3,59 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Patient window</title>
+  <title>Patient Window · CareVoice MindCare</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
   <header>
-    <a href="/">🧠 DementiaCare</a>
+    <a href="/">🧠 CareVoice MindCare</a>
     <span><button id="patientLogout" type="button">Sign out</button></span>
   </header>
   <main>
-    <section class="hero">
-      <p class="tag">PATIENT</p>
+    <section id="loginHero" class="hero">
+      <p class="tag">PATIENT PORTAL</p>
       <h1>Enter your Patient ID to play.</h1>
-      <p>Your caregiver registers this ID. After you play, your results are saved for them to see.</p>
+      <p>Your caretaker registers this ID. After you play, your results are saved for them to see.</p>
     </section>
-    <section class="panel">
+
+    <section id="loginPanel" class="panel">
       <h2>Sign in with Patient ID</h2>
       <form id="login" class="row">
         <input id="patient_code" name="patient_code" placeholder="Patient ID e.g. P101" required autocomplete="username">
-        <button>Continue</button>
+        <button class="patient-big-btn">Continue</button>
       </form>
       <p id="msg"></p>
     </section>
+
+    <!-- First-time / Change Language Selection Screen -->
+    <section id="langSection" class="panel" hidden>
+      <p class="tag">LANGUAGE SELECTION</p>
+      <h2 id="langTitle">Choose Your Preferred Language</h2>
+      <p id="langSub">Tap a language button below. We will remember your choice and speak instructions clearly in your language.</p>
+      <div id="langGrid" class="lang-grid"></div>
+    </section>
+
+    <!-- Patient Dashboard -->
     <section id="dash" hidden>
-      <h2 id="welcome">Games</h2>
+      <h2 id="welcome" style="font-size:26px">Games</h2>
+      <div id="voiceControls"></div>
       <div id="games" class="cards"></div>
     </section>
+
+    <!-- Existing VoiceMorphAI Consented Voice Profile Section -->
     <section id="voicePanel" class="panel" hidden>
-      <h2>Voice assistance</h2>
+      <h2>Voice assistance (VoiceMorphAI)</h2>
       <p id="voiceStatus" class="note">Checking your consented voice profile…</p>
       <label for="voiceText">Text to speak</label>
       <textarea id="voiceText" rows="3" maxlength="1200" placeholder="Type a short message"></textarea>
-      <div class="row"><select id="voiceLanguage"><option value="en">English</option><option value="hi">Hindi</option><option value="kn">Kannada (not enabled for voice generation)</option></select><button id="speak">Speak in my saved voice</button></div>
+      <div class="row"><select id="voiceLanguage"><option value="en">English</option><option value="hi">Hindi</option><option value="kn">Kannada (not enabled for XTTS voice cloning)</option></select><button id="speak">Speak in my saved voice</button></div>
       <p id="voiceMsg" role="status"></p><audio id="voiceAudio" controls hidden></audio>
       <details><summary>Convert a recording (optional)</summary><p>Upload your speech to transcribe and re-synthesise it in your consented voice. Speech recognition and voice generation models must be enabled by the administrator.</p><input id="convertFile" type="file" accept="audio/*"><button id="convert">Convert recording</button><p id="convertMsg" role="status"></p><audio id="convertAudio" controls hidden></audio></details>
     </section>
-    <p class="note">Ask your caregiver if you do not know your Patient ID. Take a break whenever you need one.</p>
+
+    <p class="note">Ask your caretaker if you do not know your Patient ID. Take a break whenever you need one.</p>
   </main>
+  <script src="/static/voice_guide.js"></script>
   <script src="/static/patient.js"></script>
 </body>
 </html>

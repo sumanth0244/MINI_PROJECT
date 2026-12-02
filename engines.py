@@ -1,5 +1,7 @@
+import hashlib
 import os
 from pathlib import Path
+from translations import VALID_LANGUAGE_CODES
 
 # Install optional model dependencies from requirements-ml.txt.
 # XTTS supports English (en) and Hindi (hi), but not Kannada (kn).
@@ -43,3 +45,19 @@ def transcribe_audio(audio_path: Path, language: str) -> str:
     lang = {"en": "en", "hi": "hi", "kn": "kn"}[language]
     segments, _ = model.transcribe(str(audio_path), language=lang)
     return " ".join(segment.text.strip() for segment in segments)
+
+def generate_multilingual_tts(text: str, language: str, cache_dir: Path) -> Path:
+    """Generate and cache MP3 speech for any supported patient language using gTTS."""
+    if language not in VALID_LANGUAGE_CODES:
+        raise ValueError(f"Unsupported language: {language}")
+    cleaned = (text or "").strip()
+    if not cleaned:
+        raise ValueError("Text is required for TTS")
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    digest = hashlib.sha256(f"{language}:{cleaned}".encode("utf-8")).hexdigest()[:24]
+    out_path = cache_dir / f"tts_{language}_{digest}.mp3"
+    if not out_path.exists() or out_path.stat().st_size == 0:
+        from gtts import gTTS
+        tts = gTTS(text=cleaned, lang=language, slow=False)
+        tts.save(str(out_path))
+    return out_path

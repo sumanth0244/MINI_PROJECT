@@ -1,12 +1,7 @@
 const $ = id => document.getElementById(id);
 let pid = null;
+let currentPatient = null;
 const icons = { sequence: "🎨", missing_object: "🔎", association: "🧩", recognition: "🖼️" };
-const desc = {
-  sequence: "Remember and repeat colors in order.",
-  missing_object: "Find the object that disappeared.",
-  association: "Match related pictures.",
-  recognition: "Remember pictures and recognize them.",
-};
 
 async function api(url, opt = {}) {
   const r = await fetch(url, { headers: { "Content-Type": "application/json" }, ...opt });
@@ -15,22 +10,85 @@ async function api(url, opt = {}) {
   return d;
 }
 
-async function showGames(patient) {
+function renderLanguagePicker(patient) {
+  $("langSection").hidden = false;
+  $("dash").hidden = true;
+  $("voicePanel").hidden = true;
+  const tr = VoiceGuide.t();
+  $("langTitle").textContent = tr.choose_lang_title || "Choose Your Preferred Language";
+  $("langSub").textContent = tr.choose_lang_sub || "Tap a language button below.";
+
+  const curLang = VoiceGuide.lang();
+  $("langGrid").innerHTML = VoiceGuide.languages.map(l => `
+    <button type="button" class="lang-btn ${l.code === curLang ? "active" : ""}" data-lang="${l.code}">
+      <span class="lang-icon">${l.icon}</span>
+      <span class="lang-native">${l.native}</span>
+      <span class="lang-en">${l.name}</span>
+    </button>`).join("");
+
+  $("langGrid").querySelectorAll("button[data-lang]").forEach(btn => {
+    btn.onclick = async () => {
+      const code = btn.dataset.lang;
+      await VoiceGuide.savePreferences({ preferred_language: code });
+      $("langSection").hidden = true;
+      await showDashboard(patient, true);
+    };
+  });
+}
+
+async function showDashboard(patient, speakWelcome = true) {
+  currentPatient = patient;
   pid = patient.id;
   sessionStorage.setItem("mindcarePatient", String(pid));
   sessionStorage.setItem("mindcarePatientCode", patient.patient_code);
+
+  const tr = VoiceGuide.t();
+  $("langSection").hidden = true;
   $("dash").hidden = false;
-  $("welcome").textContent = "Hello " + (patient.full_name || patient.patient_code) + ". Choose a game.";
+  $("patientLogout").textContent = tr.sign_out || "Sign Out";
+  $("welcome").textContent = `${tr.hello_prefix || "Hello"} ${patient.full_name || patient.patient_code}. ${tr.dashboard_title || "Choose a Memory Activity"}`;
+
+  VoiceGuide.renderControls($("voiceControls"), {
+    showChangeLanguage: true,
+    onLanguageClick: () => {
+      VoiceGuide.stopAll();
+      renderLanguagePicker(currentPatient);
+    },
+  });
+
   await setupVoice();
   const g = await api("/api/games?patient_id=" + pid);
-  $("games").innerHTML = g.map(x => `
-    <article class="card">
-      <div class="emoji">${icons[x.game_key]}</div>
-      <h3>${x.game_name}</h3>
-      <p>${desc[x.game_key]}</p>
-      <p>Current level: <b>${x.current_level}</b></p>
-      <a href="/play/${x.game_key}"><button>Play game</button></a>
-    </article>`).join("");
+  const gTr = tr.games || {};
+  $("games").innerHTML = g.map(x => {
+    const info = gTr[x.game_key] || {};
+    return `
+      <article class="card">
+        <div class="emoji">${icons[x.game_key]}</div>
+        <h3 style="font-size:21px">${info.name || x.game_name}</h3>
+        <p style="font-size:16px">${info.desc || ""}</p>
+        <p style="font-size:16px">${tr.current_level || "Current level"}: <b>${x.current_level}</b></p>
+        <a href="/play/${x.game_key}"><button class="patient-big-btn">${tr.play_game || "Play Game"}</button></a>
+      </article>`;
+  }).join("");
+
+  const dashVoice = (tr.voice && tr.voice.dashboard) || "";
+  VoiceGuide.setPageInstruction(dashVoice, speakWelcome);
+}
+
+async function handleLoginSuccess(patient) {
+  currentPatient = patient;
+  pid = patient.id;
+  sessionStorage.setItem("mindcarePatient", String(pid));
+  sessionStorage.setItem("mindcarePatientCode", patient.patient_code);
+
+  await VoiceGuide.init();
+  await VoiceGuide.reloadPreferences();
+
+  if (patient.needs_language_selection || !VoiceGuide.prefs.preferred_language) {
+    renderLanguagePicker(patient);
+  } else {
+    await showDashboard(patient, true);
+  }
 }
 
 $("login").onsubmit = async e => {
@@ -41,10 +99,11 @@ $("login").onsubmit = async e => {
       method: "POST",
       body: JSON.stringify({ patient_code: $("patient_code").value.trim() }),
     });
-    await showGames(patient);
+    await handleLoginSuccess(patient);
   } catch (err) {
     $("msg").textContent = err.message;
     $("dash").hidden = true;
+    $("langSection").hidden = true;
   }
 };
 
@@ -52,10 +111,9 @@ const saved = sessionStorage.getItem("mindcarePatientCode");
 if (saved) {
   $("patient_code").value = saved;
   api("/api/patient/login", { method: "POST", body: JSON.stringify({ patient_code: saved }) })
-    .then(showGames)
+    .then(handleLoginSuccess)
     .catch(() => {});
 }
-
 
 async function setupVoice() {
   const panel = $("voicePanel");
@@ -95,7 +153,9 @@ $("convert").onclick = async () => {
 };
 
 $("patientLogout").onclick = async () => {
+  VoiceGuide.stopAll();
   await fetch("/api/patient/logout", { method: "POST" });
-  sessionStorage.removeItem("mindcarePatient"); sessionStorage.removeItem("mindcarePatientCode");
+  sessionStorage.removeItem("mindcarePatient");
+  sessionStorage.removeItem("mindcarePatientCode");
   location.href = "/patient";
 };

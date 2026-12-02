@@ -59,3 +59,14 @@ CREATE TABLE IF NOT EXISTS caretaker_patients (
  PRIMARY KEY(caretaker_id,patient_id), FOREIGN KEY(caretaker_id) REFERENCES caretakers(id) ON DELETE CASCADE,
  FOREIGN KEY(patient_id) REFERENCES patients(id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS patient_preferences (
+ patient_id INT PRIMARY KEY,
+ preferred_language VARCHAR(10) NULL,
+ voice_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+ auto_repeat_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+ repetition_interval INT NOT NULL DEFAULT 30,
+ speech_speed DECIMAL(3,2) NOT NULL DEFAULT 1.00,
+ speech_volume DECIMAL(3,2) NOT NULL DEFAULT 1.00,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ FOREIGN KEY(patient_id) REFERENCES patients(id) ON DELETE CASCADE
+);

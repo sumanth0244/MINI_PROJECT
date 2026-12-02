@@ -11,7 +11,8 @@ from models import conn, one, all, run, create_patient
 from agents import AGENTS
 from games import make
 from audio import save_as_wav, validate_audio
-from engines import generate_speech, transcribe_audio, engine_status
+from engines import generate_speech, transcribe_audio, engine_status, generate_multilingual_tts
+from translations import SUPPORTED_LANGUAGES, TRANSLATIONS, VALID_LANGUAGE_CODES
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
 logger=logging.getLogger(__name__)
@@ -239,12 +240,85 @@ def add_patient():
  except Exception as e:
   logger.exception('Unexpected error while registering patient')
   return jsonify(error=f'Patient registration failed: {e}'),500
+def get_patient_preferences(pid):
+ row=one('SELECT patient_id,preferred_language,voice_enabled,auto_repeat_enabled,repetition_interval,speech_speed,speech_volume,updated_at FROM patient_preferences WHERE patient_id=%s',(pid,))
+ if not row:
+  run('INSERT IGNORE INTO patient_preferences(patient_id) VALUES(%s)',(pid,))
+  row=one('SELECT patient_id,preferred_language,voice_enabled,auto_repeat_enabled,repetition_interval,speech_speed,speech_volume,updated_at FROM patient_preferences WHERE patient_id=%s',(pid,))
+ return {
+  'patient_id': row['patient_id'],
+  'preferred_language': row['preferred_language'],
+  'voice_enabled': bool(row['voice_enabled']),
+  'auto_repeat_enabled': bool(row['auto_repeat_enabled']),
+  'repetition_interval': int(row['repetition_interval'] or 30),
+  'speech_speed': float(row['speech_speed'] or 1.0),
+  'speech_volume': float(row['speech_volume'] or 1.0),
+  'updated_at': row['updated_at'].isoformat() if row.get('updated_at') else None,
+ }
+
 @app.post('/api/patient/login')
 def patient_login():
  code=((request.get_json(silent=True) or {}).get('patient_code') or '').strip()
  p=one('SELECT id,patient_code,full_name FROM patients WHERE patient_code=%s',(code,)) if code else None
  if not p: return jsonify(error='Patient ID not found. Please ask your caretaker to register you.'),404
- session.clear(); session['role']='patient'; session['patient_id']=p['id']; return jsonify(p)
+ session.clear(); session['role']='patient'; session['patient_id']=p['id']
+ prefs=get_patient_preferences(p['id'])
+ return jsonify({**p,'preferences':prefs,'needs_language_selection':prefs['preferred_language'] is None})
+
+@app.get('/api/patient/preferences')
+@patient_required
+def patient_preferences_get():
+ return jsonify(
+  preferences=get_patient_preferences(session['patient_id']),
+  languages=SUPPORTED_LANGUAGES,
+  translations=TRANSLATIONS,
+ )
+
+@app.route('/api/patient/preferences',methods=['PUT','POST'])
+@patient_required
+def patient_preferences_save():
+ pid=session['patient_id']
+ cur=get_patient_preferences(pid)
+ d=request.get_json(silent=True) or {}
+ lang=d.get('preferred_language',cur['preferred_language'])
+ if lang is not None:
+  lang=str(lang).strip().lower()
+  if lang not in VALID_LANGUAGE_CODES:
+   return jsonify(error='Unsupported language selected.'),400
+ voice_enabled=bool(d['voice_enabled']) if 'voice_enabled' in d else cur['voice_enabled']
+ auto_repeat_enabled=bool(d['auto_repeat_enabled']) if 'auto_repeat_enabled' in d else cur['auto_repeat_enabled']
+ try:
+  rep_interval=max(10,min(120,int(d.get('repetition_interval',cur['repetition_interval']))))
+ except (TypeError,ValueError):
+  return jsonify(error='Repetition interval must be between 10 and 120 seconds.'),400
+ try:
+  speech_speed=round(max(0.5,min(1.5,float(d.get('speech_speed',cur['speech_speed'])))),2)
+  speech_volume=round(max(0.1,min(1.0,float(d.get('speech_volume',cur['speech_volume'])))),2)
+ except (TypeError,ValueError):
+  return jsonify(error='Invalid speech speed or volume.'),400
+ run(
+  'UPDATE patient_preferences SET preferred_language=%s,voice_enabled=%s,auto_repeat_enabled=%s,repetition_interval=%s,speech_speed=%s,speech_volume=%s WHERE patient_id=%s',
+  (lang,int(voice_enabled),int(auto_repeat_enabled),rep_interval,speech_speed,speech_volume,pid),
+ )
+ return jsonify(ok=True,preferences=get_patient_preferences(pid))
+
+@app.post('/api/patient/tts')
+@patient_required
+def patient_tts():
+ d=request.get_json(silent=True) or {}
+ text=(d.get('text') or '').strip()
+ prefs=get_patient_preferences(session['patient_id'])
+ lang=(d.get('language') or prefs.get('preferred_language') or 'en').strip().lower()
+ if lang not in VALID_LANGUAGE_CODES:
+  return jsonify(error='Unsupported language for voice guidance.'),400
+ if not text or len(text)>1200:
+  return jsonify(error='Text must contain 1–1200 characters.'),400
+ try:
+  out=generate_multilingual_tts(text,lang,OUTPUTS/'tts_cache')
+  return jsonify(audio_url='/audio/tts_cache/'+out.name,language=lang)
+ except Exception as e:
+  logger.exception('Multilingual TTS generation failed')
+  return jsonify(error=f'Voice generation unavailable: {e}'),503
 @app.post('/api/patient/logout')
 def patient_logout(): session.clear(); return jsonify(ok=True)
 @app.get('/api/games')
@@ -362,4 +436,4 @@ def audio_file(name):
  from flask import send_from_directory
  return send_from_directory(OUTPUTS,name,as_attachment=False)
 
-if __name__=='__main__': app.run(host='127.0.0.1',port=5000,debug=os.getenv('FLASK_DEBUG','false').lower()=='true')
+if __name__=='__main__': app.run(host='0.0.0.0',port=int(os.getenv('PORT','5000')),debug=os.getenv('FLASK_DEBUG','false').lower()=='true')

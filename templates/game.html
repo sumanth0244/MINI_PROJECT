@@ -3,29 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>MindCare Game</title>
+  <title>MindCare Game · CareVoice MindCare</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
   <header>
-    <a href="/">🧠 MindCare</a>
+    <a href="/">🧠 CareVoice MindCare</a>
     <span id="level"></span>
   </header>
   <main>
-    <a href="/patient">← Patient window</a>
+    <a id="backDashLink" href="/patient" style="font-size:18px;font-weight:700">← Back to Activities</a>
+    <div id="voiceControls"></div>
+    <section id="langModal" class="panel" hidden>
+      <h2 id="langModalTitle">Choose Your Preferred Language</h2>
+      <div id="langModalGrid" class="lang-grid"></div>
+    </section>
     <section class="panel">
       <p class="tag">COGNITIVE ACTIVITY</p>
-      <h1 id="title"></h1>
-      <p id="instruction"></p>
+      <h1 id="title" style="font-size:28px"></h1>
+      <p id="instruction" style="font-size:19px;font-weight:600;color:#1d4632"></p>
       <div id="area" class="playarea">Loading game...</div>
-      <p id="feedback" aria-live="polite"></p>
-      <button id="submit" disabled>Submit activity</button>
-      <button id="again" hidden>Play another round</button>
+      <p id="feedback" aria-live="polite" style="font-size:19px;font-weight:700"></p>
+      <button id="submit" class="patient-big-btn" disabled>Submit Answer</button>
+      <button id="again" class="patient-big-btn" hidden>Play Another Round</button>
       <div id="result"></div>
     </section>
-    <p class="note">Take a break whenever needed. A caregiver can help or stop the activity.</p>
+    <p class="note">Take a break whenever needed. A caretaker can help or stop the activity.</p>
   </main>
   <script>window.GAME_KEY={{ game_key|tojson }};</script>
+  <script src="/static/voice_guide.js"></script>
   <script src="/static/game.js"></script>
 </body>
 </html>
