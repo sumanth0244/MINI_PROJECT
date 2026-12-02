@@ -20,6 +20,24 @@ logger=logging.getLogger(__name__)
 BASE=Path(__file__).resolve().parent
 STORAGE=BASE/'storage'; VOICES=STORAGE/'voices'; OUTPUTS=STORAGE/'outputs'
 for p in (STORAGE,VOICES,OUTPUTS): p.mkdir(parents=True,exist_ok=True)
+
+def ensure_schema():
+ """Create required MySQL tables on startup if deploying to a fresh database."""
+ schema_path=BASE/'database'/'schema.sql'
+ if not schema_path.exists(): return
+ try:
+  c=conn(); q=c.cursor()
+  stmts=[s.strip() for s in schema_path.read_text(encoding='utf-8').split(';') if s.strip()]
+  for stmt in stmts:
+   upper=stmt.upper()
+   if upper.startswith('CREATE DATABASE') or upper.startswith('USE '):
+    continue
+   q.execute(stmt)
+  c.commit(); q.close(); c.close()
+ except Exception:
+  logger.exception('Schema auto-initialization skipped or failed')
+
+ensure_schema()
 app=Flask(__name__); app.config.from_object(Config)
 app.config['SESSION_COOKIE_HTTPONLY']=True; app.config['SESSION_COOKIE_SAMESITE']='Lax'
 NAMES={'sequence':'Sequence Memory','missing_object':'Missing Object','association':'Picture Association','recognition':'Picture Recognition'}
